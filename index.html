@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WOLF LABS // PR Crisis Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --bg-base: #0a0a0a;
+            --bg-elevated: #121212;
+            --bg-highlight: #1a1a1a;
+            --alert-red: #e11d48;
+            --alert-red-hover: #f43f5e;
+            --text-main: #FFFFFF;
+            --text-muted: #9ca3af;
+            --error-yellow: #facc15;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-image: 
+                radial-gradient(circle at 15% 20%, rgba(225, 29, 72, 0.05) 0%, transparent 40%),
+                radial-gradient(circle at 85% 80%, rgba(225, 29, 72, 0.03) 0%, transparent 40%),
+                linear-gradient(rgba(225, 29, 72, 0.01) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(225, 29, 72, 0.01) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 30px 30px, 30px 30px;
+        }
+
+        .tech-font { font-family: 'JetBrains Mono', monospace; }
+        .red-glow { color: var(--alert-red); text-shadow: 0 0 15px rgba(225, 29, 72, 0.5); }
+
+        /* HUD PANELS - PR CRISIS STYLE */
+        .hud-panel {
+            background: rgba(18, 18, 18, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(225, 29, 72, 0.2);
+            border-radius: 6px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* TARGET CORNERS */
+        .hud-corner {
+            position: absolute; width: 10px; height: 10px; border-color: var(--alert-red); border-style: solid;
+        }
+        .hud-corner.tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+        .hud-corner.tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+        .hud-corner.bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+        .hud-corner.br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+        /* INTERACTION ELEMENTS */
+        .choice-btn {
+            background: rgba(26, 26, 26, 0.8);
+            border: 1px solid rgba(255,255,255,0.05);
+            color: var(--text-main);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer; padding: 18px 24px; border-radius: 4px;
+            text-align: left; font-weight: 500; font-size: 1rem;
+            border-left: 3px solid transparent;
+        }
+        .choice-btn:hover:not(.disabled) { background: #222; transform: translateX(4px); border-left-color: rgba(225, 29, 72, 0.4); }
+        .choice-btn.selected { background: rgba(225, 29, 72, 0.1); border-color: var(--alert-red); border-left-color: var(--alert-red); color: white; }
+
+        .bug-word {
+            display: inline-block; padding: 6px 12px; margin: 4px;
+            border-radius: 4px; cursor: pointer; transition: all 0.2s;
+            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);
+            font-weight: 600;
+        }
+        .bug-word:hover { background: rgba(255,255,255,0.1); }
+        .bug-word.selected { background: rgba(250, 204, 21, 0.15); color: var(--error-yellow); border: 1px solid var(--error-yellow); box-shadow: 0 0 10px rgba(250, 204, 21, 0.3); }
+
+        .link-node {
+            background: rgba(26, 26, 26, 0.8); border: 1px solid rgba(255,255,255,0.1);
+            padding: 12px 20px; border-radius: 4px; cursor: pointer;
+            transition: 0.2s; font-size: 0.95rem; color: var(--text-main); font-weight: 600;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .link-node:hover { background: #333; transform: translateY(-2px); border-color: rgba(225, 29, 72, 0.5); }
+        .link-node.selected { background: var(--alert-red); color: #fff; border-color: var(--alert-red); }
+
+        /* PRIMARY BUTTON */
+        .primary-btn {
+            background-color: var(--alert-red);
+            color: #fff;
+            border-radius: 4px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            transition: transform 0.2s, background-color 0.2s, box-shadow 0.2s;
+            box-shadow: 0 0 15px rgba(225, 29, 72, 0.2);
+        }
+        .primary-btn:hover {
+            background-color: var(--alert-red-hover);
+            transform: scale(1.02);
+            box-shadow: 0 0 25px rgba(225, 29, 72, 0.4);
+        }
+
+        /* ANIMATIONS & FEEDBACK */
+        @keyframes alert-pulse {
+            0% { box-shadow: inset 0 0 0 0 rgba(225, 29, 72, 0.4); }
+            100% { box-shadow: inset 0 0 0 30px rgba(225, 29, 72, 0); }
+        }
+        .sync-active { animation: alert-pulse 0.6s ease-out forwards; }
+
+        .progress-fill { background: linear-gradient(90deg, #9f1239, var(--alert-red)); height: 100%; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        .hide { display: none !important; }
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .statement-card {
+            background: linear-gradient(90deg, rgba(225, 29, 72, 0.1) 0%, transparent 100%);
+            border-left: 3px solid var(--alert-red);
+            padding: 15px 20px; border-radius: 0 4px 4px 0; margin-top: 20px; text-align: left;
+        }
+
+        .ticker-wrap {
+            width: 100%; overflow: hidden; background-color: #000; padding: 4px 0; border-bottom: 1px solid rgba(225, 29, 72, 0.3);
+        }
+        .ticker {
+            display: inline-block; white-space: nowrap; animation: ticker 20s linear infinite; font-size: 0.65rem; color: var(--alert-red);
+        }
+        @keyframes ticker { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+
+        /* CUSTOM SCROLLBAR */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-base); }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--alert-red); }
+    </style>
+</head>
+<body class="flex flex-col items-center">
+
+    <!-- NEWS TICKER -->
+    <div class="ticker-wrap tech-font uppercase tracking-widest fixed top-0 z-50">
+        <div class="ticker">
+            BREAKING NEWS: INFLUENCER APOLOGIZES FOR OLD TWEETS /// CEO DENIES ALLEGATIONS OF TOXIC WORKPLACE /// SPONSORS DROP PARTNERSHIP AFTER CONTROVERSY /// PUBLIC DEMANDS ACCOUNTABILITY ///
+        </div>
+    </div>
+
+    <!-- HEADER -->
+    <header class="max-w-6xl mx-auto w-full flex justify-between items-center mt-12 mb-8 pb-6 relative z-10 border-b border-gray-800 px-4 md:px-8">
+        <div class="flex items-center gap-4">
+            <div class="w-12 h-12 bg-rose-950 rounded flex items-center justify-center border border-rose-900 shadow-[0_0_15px_rgba(225,29,72,0.3)]">
+                <span class="text-2xl">⚠️</span>
+            </div>
+            <div>
+                <h1 class="text-2xl font-black uppercase tracking-tight text-white">WOLF <span class="red-glow">LABS</span></h1>
+                <p class="text-[0.65rem] tech-font text-gray-400 uppercase tracking-widest mt-1">Node B1 • Reported Speech & Cancel Culture</p>
+            </div>
+        </div>
+        <div class="text-right">
+            <div class="text-[0.65rem] tech-font text-gray-400 uppercase tracking-widest mb-1">Statement Accuracy</div>
+            <div class="text-2xl font-bold tech-font text-white" id="accuracy-display">0%</div>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto w-full flex-grow flex flex-col relative z-10 px-4 md:px-8">
+        
+        <!-- NAVIGATION TABS -->
+        <div class="flex gap-4 mb-8 overflow-x-auto pb-2 tech-font">
+            <button onclick="changeNode('lab')" id="tab-lab" class="bg-transparent border border-rose-900 text-rose-500 font-bold px-6 py-2 rounded text-xs uppercase tracking-widest hover:bg-rose-950 transition">01. Statement Center</button>
+            <button onclick="changeNode('dilemma')" id="tab-dilemma" class="bg-transparent border border-gray-800 text-gray-500 font-bold px-6 py-2 rounded text-xs uppercase tracking-widest hover:bg-gray-900 transition">02. Crisis Debates</button>
+            <button onclick="changeNode('vault')" id="tab-vault" class="bg-transparent border border-gray-800 text-gray-500 font-bold px-6 py-2 rounded text-xs uppercase tracking-widest hover:bg-gray-900 transition">03. Press Briefing</button>
+        </div>
+
+        <!-- SECTION: GRAMMAR LAB -->
+        <div id="section-lab" class="hud-panel p-6 md:p-12 fade-in">
+            <div class="hud-corner tl"></div><div class="hud-corner tr"></div>
+            <div class="hud-corner bl"></div><div class="hud-corner br"></div>
+
+            <div class="flex justify-between items-end mb-6 border-b border-gray-800 pb-4">
+                <div class="text-[0.75rem] tech-font text-white uppercase tracking-widest font-bold flex items-center gap-2" id="ex-counter">
+                    <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span> INCIDENT 01/20
+                </div>
+                <div class="text-[0.65rem] tech-font text-rose-300 uppercase tracking-widest bg-rose-950/50 border border-rose-900 px-3 py-1 rounded" id="ex-mode">
+                    PROTOCOL: LOADING...
+                </div>
+            </div>
+
+            <div class="w-full h-1 bg-gray-900 mb-10 rounded overflow-hidden">
+                <div id="progress-bar" class="progress-fill" style="width: 5%"></div>
+            </div>
+
+            <div id="lab-container" class="min-h-[350px] flex flex-col justify-center items-center relative">
+                <div id="success-overlay" class="hide absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm z-20 rounded">
+                    <div class="bg-rose-600 text-white font-black py-3 px-10 rounded text-sm uppercase tracking-widest shadow-[0_0_30px_rgba(225,29,72,0.6)] scale-110 transition-transform flex items-center gap-3">
+                        <i class="fa-solid fa-check"></i> STATEMENT VALIDATED
+                    </div>
+                </div>
+                <div id="lab-content" class="w-full text-center"></div>
+            </div>
+
+            <div class="mt-10 flex flex-col md:flex-row justify-between items-center gap-6 pt-6">
+                <div id="undo-hint" class="text-[0.65rem] tech-font text-gray-500 uppercase opacity-0 transition-opacity">
+                    > Click again to unselect
+                </div>
+                <div class="flex gap-4 w-full md:w-auto">
+                    <button id="verify-btn" class="hide w-full md:w-auto primary-btn py-3 px-10 uppercase text-xs tech-font">Verify Syntax</button>
+                    <button id="next-btn" onclick="nextExercise()" class="hide w-full md:w-auto bg-transparent border border-gray-600 text-white font-bold py-3 px-10 rounded uppercase text-xs hover:border-white transition tech-font">Next Incident ></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION: DILEMMAS -->
+        <div id="section-dilemma" class="hide hud-panel p-8 md:p-12 fade-in">
+            <div class="hud-corner tl"></div><div class="hud-corner tr"></div>
+            <div class="hud-corner bl"></div><div class="hud-corner br"></div>
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-black mb-2 uppercase text-white tracking-tight">Crisis <span class="red-glow">Room</span></h2>
+                <p class="text-xs text-gray-400 uppercase tracking-widest tech-font">Digital Accountability Debates</p>
+            </div>
+            <div id="dilemma-list" class="space-y-6 max-w-3xl mx-auto"></div>
+        </div>
+
+        <!-- SECTION: VAULT (Report) -->
+        <div id="section-vault" class="hide hud-panel p-8 md:p-12 fade-in">
+            <div class="hud-corner tl"></div><div class="hud-corner tr"></div>
+            <div class="hud-corner bl"></div><div class="hud-corner br"></div>
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-black mb-2 uppercase text-white tracking-tight">Press <span class="red-glow">Briefing</span></h2>
+                <p class="text-xs text-gray-400 uppercase tracking-widest tech-font">Spokesperson Logs</p>
+            </div>
+            <div id="vault-list" class="space-y-4 max-w-3xl mx-auto"></div>
+        </div>
+
+    </main>
+
+    <footer class="max-w-6xl mx-auto w-full text-center mt-12 mb-8 opacity-50">
+        <p class="text-[0.6rem] tech-font uppercase tracking-widest text-gray-400">Wolf Labs // B1 Reported Speech Engine // Cancel Culture Module</p>
+    </footer>
+
+    <script>
+        // DATASET: B1 Reported Speech & Cancel Culture (All English)
+        const exercises = [
+            { 
+                id: 1, 
+                type: 'choice', 
+                q: "PR STATEMENT: Direct quote: \"I am deeply sorry.\"\nHow do you report this?", 
+                options: ["He said that he is deeply sorry.", "He said that he was deeply sorry.", "He told that he was deeply sorry."], 
+                a: 1,
+                starter: "In his official statement, the actor said that...",
+                feedback: "Correct! In Reported Speech, the verb tense takes a step back (Backshifting). 'am' (Present) becomes 'was' (Past)."
+            },
+            { 
+                id: 2, 
+                type: 'hunt', 
+                q: "BUG DETECTOR: Find the tense error in the PR report. (Direct: \"I will apologize tomorrow.\")", 
+                sentence: ["The", "influencer", "stated", "that", "she", "will", "apologize", "the", "next", "day."], 
+                a: 5, // 'will' -> 'would'
+                starter: "The influencer's team stated that she...",
+                feedback: "Syntax alert! 'will' must always backshift to 'would' in Reported Speech."
+            },
+            { 
+                id: 3, 
+                type: 'link', 
+                q: "SYNTAX BUILDER: Construct the official denial. (Direct: \"I didn't mean it.\")", 
+                nodes: [["She"], ["claimed"], ["that"], ["she"], ["hadn't"], ["meant"], ["it."]], 
+                a: ["She", "claimed", "that", "she", "hadn't", "meant", "it."],
+                starter: "During the interview, she claimed that...",
+                feedback: "Statement successfully structured. Past Simple ('didn't mean') backshifts to Past Perfect ('hadn't meant')."
+            },
+            { 
+                id: 4, 
+                type: 'choice', 
+                q: "REPORTING VERBS: Which structure is correct when mentioning the listener?", 
+                options: ["The CEO said us that the tweet was a joke.", "The CEO told to us that the tweet was a joke.", "The CEO told us that the tweet was a joke."], 
+                a: 2,
+                starter: "In the meeting, the CEO told us that...",
+                feedback: "Exactly! The verb 'tell' needs a direct object immediately after (told us, told me), without 'to'."
+            },
+            { 
+                id: 5, 
+                type: 'hunt', 
+                q: "BUG DETECTOR: Find the pronoun error. (Direct: \"We are investigating the scandal.\")", 
+                sentence: ["The", "company", "announced", "that", "we", "were", "investigating", "the", "scandal."], 
+                a: 4, // 'we' -> 'they'
+                starter: "The brand released a note announcing that...",
+                feedback: "Careful with pronouns! If the company is speaking, 'we' becomes 'they' in reported speech."
+            },
+            { 
+                id: 6, 
+                type: 'link', 
+                q: "SYNTAX BUILDER: The consequences. (Direct: \"The tour is cancelled.\")", 
+                nodes: [["They"], ["confirmed"], ["that"], ["the"], ["tour"], ["was"], ["cancelled."]], 
+                a: ["They", "confirmed", "that", "the", "tour", "was", "cancelled."],
+                starter: "Due to the backlash, the promoters confirmed that...",
+                feedback: "Perfect link. Present ('is') becomes Past ('was')."
+            },
+            { 
+                id: 7, 
+                type: 'choice', 
+                q: "PR STATEMENT: Direct quote: \"I have never seen that video.\"\nHow do you report this?", 
+                options: ["He denied that he has ever seen that video.", "He denied that he had ever seen that video.", "He denied that he saw ever that video."], 
+                a: 1,
+                starter: "When confronted by the press, he denied that...",
+                feedback: "Correct. Present Perfect ('have seen') backshifts to Past Perfect ('had seen')."
+            },
+            { 
+                id: 8, 
+                type: 'hunt', 
+                q: "BUG DETECTOR: Find the error in this corporate response. (Direct: \"We don't support hate speech.\")", 
+                sentence: ["The", "brand", "said", "they", "didn't", "supported", "hate", "speech."], 
+                a: 5, // 'supported' -> 'support' (after didn't)
+                starter: "The brand quickly clarified that they didn't...",
+                feedback: "Classic grammar error! After the auxiliary 'didn't', the verb returns to its base form ('support'), even in Reported Speech."
+            },
+            { 
+                id: 9, 
+                type: 'link', 
+                q: "SYNTAX BUILDER: Action taken. (Direct: \"I am taking a break from social media.\")", 
+                nodes: [["He"], ["announced"], ["he"], ["was"], ["taking"], ["a"], ["break."]], 
+                a: ["He", "announced", "he", "was", "taking", "a", "break."],
+                starter: "After the controversy, he announced he was...",
+                feedback: "Syntax validated. Present Continuous becomes Past Continuous."
+            },
+            { 
+                id: 10, 
+                type: 'choice', 
+                q: "REPORTING VERBS: Direct quote: \"You should apologize immediately.\"", 
+                options: ["The PR manager advised him to apologize.", "The PR manager said him to apologize.", "The PR manager told that he apologize."], 
+                a: 0,
+                starter: "To stop the crisis, the PR manager advised...",
+                feedback: "Well done! Verbs like 'advise', 'ask', or 'tell' (for orders/advice) use the structure: Verb + Person + 'to' + Infinitive."
+            },
+            { id: 11, type: 'hunt', q: "BUG DETECTOR: Direct: \"I can't believe the backlash.\"", sentence: ["She", "said", "she", "cannot", "believe", "the", "backlash."], a: 3, feedback: "The modal 'can' (or cannot) backshifts to 'could' (or couldn't) in Reported Speech." },
+            { id: 12, type: 'link', q: "SYNTAX BUILDER: The apology demand.", nodes: [["Fans"], ["demanded"], ["that"], ["the"], ["actor"], ["apologize."]], a: ["Fans", "demanded", "that", "the", "actor", "apologize."], feedback: "Correct! After 'demand', we use the base form of the verb (subjunctive)." },
+            { id: 13, type: 'choice', q: "TIME EXPRESSIONS: Direct: \"I sent the email yesterday.\"", options: ["He said he had sent the email yesterday.", "He said he had sent the email the day before.", "He said he sent the email the day before."], a: 1, feedback: "In Reported Speech, besides the verb, time expressions also change: 'yesterday' becomes 'the day before'." },
+            { id: 14, type: 'hunt', q: "BUG DETECTOR: Find the reporting verb error.", sentence: ["The", "manager", "said", "me", "that", "it", "was", "fake", "news."], a: 3, feedback: "Attention! We use 'told me' or 'said to me'. Never just 'said me'." },
+            { id: 15, type: 'link', q: "SYNTAX BUILDER: The promise. (Direct: \"I will do better.\")", nodes: [["He"], ["promised"], ["that"], ["he"], ["would"], ["do"], ["better."]], a: ["He", "promised", "that", "he", "would", "do", "better."], feedback: "Promise logged. 'Will' always becomes 'would'." },
+            { id: 16, type: 'choice', q: "PR STATEMENT: Direct: \"We must change our policies.\"", options: ["They stated they must had changed their policies.", "They stated they had to change their policies.", "They stated they must changed their policies."], a: 1, feedback: "The modal 'must' often changes to 'had to' in reported speech." },
+            { id: 17, type: 'hunt', q: "BUG DETECTOR: Context defense.", sentence: ["She", "explained", "that", "the", "photo", "is", "out", "of", "context."], a: 5, feedback: "To maintain backshifting consistency, 'is' must become 'was'." },
+            { id: 18, type: 'link', q: "SYNTAX BUILDER: Dropping the sponsor.", nodes: [["The"], ["sponsor"], ["said"], ["they"], ["would"], ["drop"], ["him."]], a: ["The", "sponsor", "said", "they", "would", "drop", "him."], feedback: "Corporate decision correctly structured." },
+            { id: 19, type: 'choice', q: "PR STATEMENT: \"I didn't write that comment.\"", options: ["He denied writing that comment.", "He denied to write that comment.", "He denied he didn't write that comment."], a: 0, feedback: "The verb 'deny' is often followed by a verb ending in -ing or a 'that' clause." },
+            { id: 20, type: 'hunt', q: "FINAL BUG DETECTOR: Direct: \"This is a witch hunt.\"", sentence: ["The", "politician", "claimed", "that", "this", "was", "a", "witch", "hunt."], a: 4, feedback: "Watch the demonstratives: 'This' becomes 'That' in Reported Speech." }
+        ];
+
+        const dilemmas = [
+            { title: "THE OLD TWEET SCANDAL", q: "A 10-year-old offensive tweet from a famous actor resurfaces just before their movie premieres. They claim they were young and have changed. Should their career be cancelled today for something said a decade ago?", starters: ["I believe that if someone said something 10 years ago, they...", "The actor claimed they had changed, so I think..."] },
+            { title: "THE MISUNDERSTOOD JOKE", q: "A comedian tells a dark joke at a live show. A 10-second clip is posted on TikTok out of context, sparking outrage. The comedian's sponsors drop them immediately. Is this accountability or an overreaction?", starters: ["The sponsors announced they were dropping him, but...", "I think Cancel Culture is dangerous when..."] },
+            { title: "THE FAKE NEWS APOLOGY", q: "An influencer accidentally shares fake news. They delete it an hour later and post an apology saying they hadn't verified the source. However, thousands of people already believed the false information. What should be the consequence?", starters: ["She explained she hadn't verified the source, which means...", "Even though she apologized, the consequence should be..."] }
+        ];
+
+        const vaultQuestions = [
+            { q: "Report what a celebrity or politician recently announced in the news.", s: "Recently, [Name] announced that they would..." },
+            { q: "Do you think Cancel Culture is a tool for justice or just online bullying?", s: "I think Cancel Culture is [tool/bullying] because people claim that..." },
+            { q: "Report a rumor or a piece of gossip you heard recently.", s: "Someone told me that [Person] had..." },
+            { q: "If you were a PR Manager, how would you advise a cancelled client?", s: "I would advise my client to say that they had..." }
+        ];
+
+        let currentIdx = 0;
+        let score = 0;
+        let selectedIndices = [];
+        let selectedBug = null;
+        let selectedChoice = null;
+
+        const labContent = document.getElementById('lab-content');
+        const verifyBtn = document.getElementById('verify-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const progressBar = document.getElementById('progress-bar');
+        const accuracyText = document.getElementById('accuracy-display');
+        const undoHint = document.getElementById('undo-hint');
+        const successOverlay = document.getElementById('success-overlay');
+
+        function init() {
+            renderExercise();
+            renderVault();
+            renderDilemmas();
+            changeNode('lab');
+        }
+
+        function shuffle(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+
+        function renderExercise() {
+            const ex = exercises[currentIdx];
+            if (!labContent) return;
+            labContent.innerHTML = '';
+            verifyBtn.classList.add('hide');
+            nextBtn.classList.add('hide');
+            undoHint.classList.add('opacity-0');
+            successOverlay.classList.add('hide');
+            
+            selectedIndices = [];
+            selectedBug = null;
+            selectedChoice = null;
+
+            document.getElementById('ex-counter').innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span> INCIDENT ${String(ex.id).padStart(2, '0')}/20`;
+            
+            let modeName = "MULTIPLE CHOICE";
+            if(ex.type === 'hunt') modeName = "BUG DETECTOR";
+            if(ex.type === 'link') modeName = "SYNTAX BUILDER";
+            document.getElementById('ex-mode').innerText = `PROTOCOL: ${modeName}`;
+            
+            progressBar.style.width = `${(currentIdx / 20) * 100}%`;
+
+            let html = `<h2 class="text-lg md:text-xl font-bold mb-8 text-white max-w-2xl mx-auto leading-relaxed whitespace-pre-line">${ex.q}</h2>`;
+
+            if(ex.type === 'choice') {
+                let shuffledOptions = ex.options.map((opt, i) => ({ text: opt, originalIdx: i }));
+                shuffle(shuffledOptions);
+                html += `<div class="grid grid-cols-1 gap-3 w-full max-w-xl mx-auto">`;
+                shuffledOptions.forEach((optObj) => {
+                    html += `<button onclick="handleChoice(${optObj.originalIdx}, this)" class="choice-btn">${optObj.text}</button>`;
+                });
+                html += `</div>`;
+            } else if(ex.type === 'hunt') {
+                html += `<div class="text-xl font-bold leading-loose mt-4 bg-black/40 p-6 rounded border border-gray-800 shadow-inner max-w-2xl mx-auto">`;
+                ex.sentence.forEach((word, i) => {
+                    html += `<span onclick="handleBug(${i}, this)" class="bug-word">${word}</span>`;
+                });
+                html += `</div>`;
+            } else if(ex.type === 'link') {
+                html += `<div class="flex flex-wrap justify-center gap-3 w-full mt-4 bg-black/40 p-8 rounded border border-gray-800 max-w-3xl mx-auto">`;
+                ex.nodes.forEach((group, gIdx) => {
+                    let shuffledGroup = group.map((node, i) => ({ text: node, originalIdx: i }));
+                    shuffle(shuffledGroup);
+                    html += `<div class="flex flex-col gap-2">`;
+                    shuffledGroup.forEach((nodeObj) => {
+                        html += `<div onclick="handleLink(${gIdx}, ${nodeObj.originalIdx}, this)" class="link-node">${nodeObj.text}</div>`;
+                    });
+                    html += `</div>`;
+                });
+                html += `</div>`;
+            }
+
+            labContent.innerHTML = html;
+        }
+
+        function handleChoice(i, el) {
+            const all = document.querySelectorAll('.choice-btn');
+            if(selectedChoice === i) {
+                selectedChoice = null; el.classList.remove('selected'); verifyBtn.classList.add('hide'); undoHint.classList.add('opacity-0');
+            } else {
+                all.forEach(e => e.classList.remove('selected')); el.classList.add('selected'); selectedChoice = i;
+                verifyBtn.classList.remove('hide'); verifyBtn.onclick = verifyChoice; undoHint.classList.remove('opacity-0');
+            }
+        }
+
+        function handleBug(i, el) {
+            const all = document.querySelectorAll('.bug-word');
+            if(selectedBug === i) {
+                selectedBug = null; el.classList.remove('selected'); verifyBtn.classList.add('hide'); undoHint.classList.add('opacity-0');
+            } else {
+                all.forEach(e => e.classList.remove('selected')); el.classList.add('selected'); selectedBug = i;
+                verifyBtn.classList.remove('hide'); verifyBtn.onclick = verifyBug; undoHint.classList.remove('opacity-0');
+            }
+        }
+
+        function handleLink(gIdx, originalIdx, el) {
+            const groupEls = el.parentElement.querySelectorAll('.link-node');
+            if(selectedIndices[gIdx] === originalIdx) {
+                el.classList.remove('selected'); selectedIndices[gIdx] = undefined;
+            } else {
+                groupEls.forEach(e => e.classList.remove('selected')); el.classList.add('selected'); selectedIndices[gIdx] = originalIdx;
+            }
+            const allSet = selectedIndices.filter(x => x !== undefined).length === exercises[currentIdx].nodes.length;
+            verifyBtn.classList.toggle('hide', !allSet);
+            undoHint.classList.toggle('opacity-0', !selectedIndices.some(x => x !== undefined));
+            if(allSet) verifyBtn.onclick = verifyLink;
+        }
+
+        function verifyChoice() { finishEx(selectedChoice === exercises[currentIdx].a); }
+        function verifyBug() { finishEx(selectedBug === exercises[currentIdx].a); }
+        function verifyLink() {
+            const ex = exercises[currentIdx];
+            const isCorrect = selectedIndices.every((val, i) => val === ex.nodes[i].indexOf(ex.a[i]));
+            finishEx(isCorrect);
+        }
+
+        function finishEx(isCorrect) {
+            verifyBtn.classList.add('hide');
+            undoHint.classList.add('opacity-0');
+            const ex = exercises[currentIdx];
+
+            if(isCorrect) {
+                triggerSuccess();
+                updateAccuracy(1);
+                let feedbackHtml = `
+                    <div class="mt-8 fade-in text-left max-w-2xl mx-auto">
+                        <div class="bg-gray-900/80 border-l-4 border-rose-600 p-4 rounded">
+                            <span class="text-[0.65rem] font-bold text-rose-500 uppercase tracking-widest block mb-2 tech-font">PR Manager Feedback:</span>
+                            <p class="text-sm text-gray-300">${ex.feedback || 'Correct grammatical structure. The press will accept this statement.'}</p>
+                        </div>
+                `;
+                if(ex.starter) {
+                    feedbackHtml += `
+                        <div class="statement-card">
+                            <span class="text-[0.6rem] font-bold text-white uppercase tracking-widest block mb-2 tech-font">Speech Prep:</span>
+                            <p class="text-sm italic text-gray-400">"> ${ex.starter}"</p>
+                        </div>
+                    `;
+                }
+                feedbackHtml += `</div>`;
+                labContent.innerHTML += feedbackHtml;
+            } else {
+                const labPanel = document.getElementById('section-lab');
+                labPanel.style.border = "1px solid #facc15"; // Yellow error for PR crisis
+                setTimeout(() => labPanel.style.border = "1px solid rgba(225, 29, 72, 0.2)", 1000);
+            }
+            nextBtn.classList.remove('hide');
+        }
+
+        function triggerSuccess() {
+            successOverlay.classList.remove('hide');
+            setTimeout(() => successOverlay.classList.add('hide'), 800);
+        }
+
+        function updateAccuracy(pts) { score += pts; accuracyText.innerText = `${Math.round((score / 20) * 100)}%`; }
+
+        function nextExercise() {
+            currentIdx++;
+            if(currentIdx < exercises.length) renderExercise();
+            else finishLab();
+        }
+
+        function finishLab() {
+            labContent.innerHTML = `
+                <div class="text-center py-12 fade-in">
+                    <h1 class="text-5xl font-black text-white mb-6 uppercase tracking-tighter">CRISIS <span class="text-rose-600">CONTAINED</span></h1>
+                    <p class="text-gray-400 mb-10 max-w-md mx-auto text-sm leading-relaxed">Mission accomplished. You have mastered <strong>Reported Speech</strong> (Backshifting) and reporting verbs. You are ready to debate Cancel Culture and report information in English with tactical confidence.</p>
+                    <button onclick="changeNode('dilemma')" class="primary-btn py-4 px-12 text-sm tech-font">Access Crisis Room</button>
+                </div>`;
+            progressBar.style.width = "100%";
+        }
+
+        function renderDilemmas() {
+            const container = document.getElementById('dilemma-list');
+            if (!container) return;
+            dilemmas.forEach((d, i) => {
+                const div = document.createElement('div');
+                div.className = 'bg-gray-900/50 hover:bg-gray-900 transition border border-gray-800 p-8 rounded fade-in';
+                div.innerHTML = `
+                    <div class="flex items-center gap-4 mb-5">
+                        <span class="bg-rose-950 text-rose-500 border border-rose-900 tech-font font-bold px-3 py-1 text-[0.65rem] rounded uppercase tracking-widest">CASE 0${i+1}</span>
+                        <h3 class="text-xl font-bold text-white uppercase">${d.title}</h3>
+                    </div>
+                    <p class="text-gray-300 mb-6 text-sm leading-relaxed">${d.q}</p>
+                    <div class="bg-black/40 p-5 rounded border border-white/5">
+                        <span class="text-[0.65rem] text-gray-500 uppercase tracking-widest block mb-3 font-bold tech-font">Defense/Attack Arguments:</span>
+                        <ul class="text-sm text-gray-400 italic space-y-3">
+                            ${d.starters.map(s => `<li><span class="text-rose-600 font-bold mr-2">></span>${s}</li>`).join('')}
+                        </ul>
+                    </div>`;
+                container.appendChild(div);
+            });
+        }
+
+        function renderVault() {
+            const list = document.getElementById('vault-list');
+            if (!list) return;
+            vaultQuestions.forEach((v, i) => {
+                const item = document.createElement('div');
+                item.className = 'bg-gray-900/50 p-6 rounded fade-in flex flex-col md:flex-row gap-6 items-start md:items-center hover:bg-gray-900 transition border border-gray-800';
+                item.style.animationDelay = `${i * 0.05}s`;
+                item.innerHTML = `
+                    <div class="w-12 h-12 bg-black rounded border border-gray-700 flex items-center justify-center flex-shrink-0 text-white shadow-inner">
+                        <i class="fa-solid fa-bullhorn text-rose-500"></i>
+                    </div>
+                    <div class="flex-grow">
+                        <p class="text-white font-bold mb-2 text-sm">${v.q}</p>
+                        <p class="text-xs text-gray-500 tech-font">Guide: <span class="italic text-gray-400">"${v.s}"</span></p>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function changeNode(mode) {
+            document.querySelectorAll('.hud-panel').forEach(p => p.classList.add('hide'));
+            document.querySelectorAll('button[id^="tab-"]').forEach(b => {
+                b.classList.remove('border-rose-900', 'text-rose-500');
+                b.classList.add('border-gray-800', 'text-gray-500');
+            });
+            const targetSection = document.getElementById(`section-${mode}`);
+            const targetTab = document.getElementById(`tab-${mode}`);
+            if (targetSection) targetSection.classList.remove('hide');
+            if (targetTab) {
+                targetTab.classList.remove('border-gray-800', 'text-gray-500');
+                targetTab.classList.add('border-rose-900', 'text-rose-500');
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
